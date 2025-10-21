@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>كشف الغياب</title>
+<style>
+body {
+  background-color: #0d1b2a;
+  font-family: 'Cairo', sans-serif;
+  color: white;
+  text-align: center;
+  padding: 50px;
+}
+button {
+  background-color: #1e90ff;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  font-size: 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+button:hover { background-color: #63a4ff; }
+select {
+  font-size: 16px;
+  padding: 6px;
+  margin: 8px;
+  border-radius: 6px;
+}
+.spinner {
+  border: 5px solid #f3f3f3;
+  border-top: 5px solid #1e90ff;
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  animation: spin 1s linear infinite;
+  margin: 20px auto;
+  display: none;
+}
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+table {
+  width: 90%;
+  margin: 30px auto;
+  border-collapse: collapse;
+  background: white;
+  color: black;
+  border-radius: 12px;
+  overflow: hidden;
+}
+th, td {
+  padding: 10px;
+  border: 1px solid #ccc;
+}
+th {
+  background-color: #1e90ff;
+  color: white;
+}
+tr:nth-child(even) { background-color: #f2f2f2; }
+.counts {
+  margin: 20px;
+  font-size: 20px;
+}
+</style>
+</head>
+<body>
+
+<h1> الحضور والغياب الصف الثاني الثانوي</h1>
+
+<select id="centerDropdown"><option>اسم السنتر</option></select>
+<select id="attendanceDropdown"><option>نوع الحضور</option></select>
+<button id="showBtn">عرض النتيجة</button>
+
+<div class="spinner" id="loading"></div>
+
+<div id="counts" class="counts"></div>
+<div id="tableContainer"></div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbzQXFR3PddIod4l_qL1I8UuybuKt5YTJBEofh1PX8-q6TTSSdj_fUfvs-zDSeR9TuXz0A/exec"; // <-- replace with your own exec URL
+let allData = [];
+
+async function loadData() {
+  document.getElementById("loading").style.display = "block";
+  try {
+    const res = await fetch(API_URL);
+    const data = await res.json();
+    allData = data.students;
+
+    const centerDropdown = document.getElementById("centerDropdown");
+    const attendanceDropdown = document.getElementById("attendanceDropdown");
+
+    data.centers.forEach(c => {
+      const opt = document.createElement("option");
+      opt.textContent = c;
+      opt.value = c;
+      centerDropdown.appendChild(opt);
+    });
+
+    data.attendanceTypes.forEach(t => {
+      const opt = document.createElement("option");
+      opt.textContent = t;
+      opt.value = t;
+      attendanceDropdown.appendChild(opt);
+    });
+
+  } catch (err) {
+    alert("حدث خطأ أثناء تحميل البيانات");
+    console.error(err);
+  } finally {
+    document.getElementById("loading").style.display = "none";
+  }
+}
+
+function showAttendance() {
+  const center = document.getElementById("centerDropdown").value;
+  const attendanceType = document.getElementById("attendanceDropdown").value;
+  const tableContainer = document.getElementById("tableContainer");
+  const countsDiv = document.getElementById("counts");
+  tableContainer.innerHTML = "";
+  countsDiv.innerHTML = "";
+
+  if (!center || center === "اسم السنتر" || !attendanceType || attendanceType === "نوع الحضور") {
+    alert("من فضلك اختر السنتر ونوع الحضور");
+    return;
+  }
+
+  const typeIndex = document.getElementById("attendanceDropdown").selectedIndex - 1;
+  const filtered = allData.filter(s => s.center === center);
+
+  const attended = filtered.filter(s => s.attendance[typeIndex] === "✓");
+  const absent = filtered.filter(s => !s.attendance[typeIndex] || s.attendance[typeIndex].trim() === "");
+
+  let html = "";
+
+  if (attended.length > 0) {
+    html += `<h2>✅ الطلاب الحاضرون (${attended.length})</h2><table>
+      <tr><th>الكود</th><th>الاسم</th><th>رقم الطالب</th><th>رقم ولي الأمر</th></tr>`;
+    attended.forEach(s => {
+      html += `<tr><td>${s.code}</td><td>${s.name}</td><td>${s.studentPhone}</td><td>${s.parentPhone}</td></tr>`;
+    });
+    html += "</table>";
+  }
+
+  if (absent.length > 0) {
+    html += `<h2>❌ الطلاب الغائبون (${absent.length})</h2><table>
+      <tr><th>الكود</th><th>الاسم</th><th>رقم الطالب</th><th>رقم ولي الأمر</th></tr>`;
+    absent.forEach(s => {
+      html += `<tr><td>${s.code}</td><td>${s.name}</td><td>${s.studentPhone}</td><td>${s.parentPhone}</td></tr>`;
+    });
+    html += "</table>";
+  }
+
+  countsDiv.innerHTML = `
+    <div>عدد الحاضرين: ${attended.length}</div>
+    <div>عدد الغائبين: ${absent.length}</div>
+  `;
+
+  tableContainer.innerHTML = html || "<p>لا توجد بيانات لهذا السنتر</p>";
+}
+
+document.getElementById("showBtn").addEventListener("click", showAttendance);
+loadData();
+</script>
+</body>
+</html>
